@@ -1,47 +1,50 @@
 import streamlit as st
-import pandas as pd
-import numpy as np
-import yfinance as yf
+import pandas as pd 
+import numpy as np 
+import yfinance as yf 
+import altair as alt 
+from datetime import date, timedelta
 
-# ========
-# APP
-# ========
+# Titulo de la aplicacion
+st.title('Evolución de activos en Portafolio')
 
-# título de app
-st.title('Calculadora Riesgo Mercado')
+# panel lateral
+st.sidebar.header('Portafolio')
+entrada_tickers = st.sidebar.text_input('Tickers', value= 'IVV, ILF, SOXX')
+
+# seperar tickers ingresados
+tickers = []
+for ticker in entrada_tickers.split(','):
+    ticker = ticker.strip().upper()
+    if ticker != "" and ticker not in tickers:
+        tickers.append(ticker)
+
+# Ingresar pesos de tickers
+entrada_pesos = st.sidebar.text_input('Pesos', value= '50, 30, 20')
+
+# separar pesos ingresados
+pesos = []
+try:
+    for peso in entrada_pesos.split(','):
+        pesos.append(float(peso.strip()))
+except ValueError:
+    pesos = []
+    st.sidebar.warning('Ingresa valores numericos separados por coma ejemplo: 50,30,20')
+
+# Seleccionar rango de fechas 
+fecha_inicio = st.sidebar.date_input('fecha inicio', value=date(2024,1,1))
+fecha_fin = st.sidebar.date_input('fecha fin', value=date.today())
+
+descargar = st.sidebar.button('Descargar datos')
+if not descargar:
+    st.info('Configura la cartera antes de descargar')
+    st.stop()
+
+# Descargar informacion desde yahoo finance
+datos = yf.download(tickers,start=fecha_inicio,end=fecha_fin, auto_adjust=False) 
+if datos.empty:
+    st.warning('No hay fechas con precios disponibles')
+    st.stop()
 
 
-# seleccionar tickers
-st.multiselect(label= 'tickers', options= ['IVV', 'ILF', 'SOXX'], key= 'tickers', default= 'SOXX')
-tickers = st.session_state['tickers']
-
-
-# seleccionar pesos
-st.multiselect(label='pesos', options= [0.5, 0.3, 0.2], key= 'pesos')
-vector_w = st.session_state['pesos']
-vector_w = np.array(vector_w).reshape(-1,1)
-
-
-# descargar desde yahoo finance 
-if len(tickers) > 0:
-    df_prices = yf.download(tickers, start= '2024-01-01', end= '2026-09-30')['Close']
-    df_prices = df_prices[tickers]
-    st.dataframe(df_prices) 
  
-# calcular retornos diarios
-df_ret = df_prices.pct_change().dropna()
-
-# calcular matriz varianza covarianza
-df_cov = df_ret.cov()
-#print(df_cov)
-
-# calcular varianza del portafolio
-w = vector_w
-w_t = w.T
-sigma = df_cov.values
-varianza = np.dot(sigma,w)
-varianza = np.dot(w_t,varianza)[0][0]
-desv = varianza **(1/2)
-volatilidad_anual = desv * (252**(1/2)) #anualizar volatilidad
-report_volatilidad = f'La volatilidad anual del portafolio es: {volatilidad_anual*100:.04}%'
-st.write(report_volatilidad)
